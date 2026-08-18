@@ -1,0 +1,20 @@
+{
+  "name": "top-down-rpg",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@esotericsoftware/spine-canvas": "^4.3.13",
+    "@esotericsoftware/spine-webgl": "^4.3.13",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "5.8",
+    "vite": "^8.2.1"
+  }
+}

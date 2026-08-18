@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Spine Debug</title>
+<style>body{margin:0;background:#222;color:#fff;font:14px monospace}pre{padding:12px;white-space:pre-wrap}canvas{border:1px solid #555;margin:12px}</style>
+</head>
+<body>
+<pre id="log">Starting...</pre>
+<canvas id="c" width="512" height="512"></canvas>
+<script type="module">
+const logEl = document.getElementById('log');
+function L(msg) { logEl.textContent += msg + '\n'; console.log(msg); }
+
+window.onerror = (msg, src, line, col, err) => { L('ERR: ' + msg + ' @ ' + line); };
+
+try {
+  L('1. Importing spine...');
+  const spine = await import('/node_modules/@esotericsoftware/spine-canvas/dist/esm/spine-canvas.mjs');
+  L('2. Imported OK. Keys: ' + Object.keys(spine).slice(0,10).join(', '));
+
+  L('3. Fetching files...');
+  const [jsonText, atlasText] = await Promise.all([
+    fetch('/spine/char.json').then(r => r.text()),
+    fetch('/spine/char.atlas').then(r => r.text()),
+  ]);
+  L('   json=' + jsonText.length + ' atlas=' + atlasText.length);
+
+  const img = await new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('img failed'));
+    im.src = '/spine/char.png';
+  });
+  L('   img=' + img.width + 'x' + img.height);
+
+  L('4. Parsing atlas...');
+  const atlas = new spine.TextureAtlas(atlasText);
+  L('   pages=' + atlas.pages.length + ' regions=' + atlas.regions.length);
+  for (const r of atlas.regions) L('   "' + r.name + '" (' + r.x + ',' + r.y + ') ' + r.width + 'x' + r.height);
+
+  const canvasTex = new spine.CanvasTexture(img);
+  for (const page of atlas.pages) page.setTexture(canvasTex);
+
+  L('5. Parsing skeleton...');
+  const al = new spine.AtlasAttachmentLoader(atlas);
+  const sj = new spine.SkeletonJson(al);
+  sj.scale = 0.6;
+  const sd = sj.readSkeletonData(jsonText);
+  L('   bones=' + sd.bones.length + ' slots=' + sd.slots.length);
+
+  L('6. Creating skeleton...');
+  const sk = new spine.Skeleton(sd);
+  sk.setupPoseSlots();
+  sk.x = 256;
+  sk.y = 350;
+
+  for (const slot of sk.slots) {
+    const att = slot.appliedPose.attachment;
+    L('   slot "' + slot.data.name + '" -> ' + (att ? att.name : 'NULL'));
+  }
+
+  L('7. Animating...');
+  const stateData = new spine.AnimationStateData(sd);
+  stateData.defaultMix = 0.2;
+  const state = new spine.AnimationState(stateData);
+  state.setAnimation(0, 'idle', true);
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const renderer = new spine.SkeletonRenderer(ctx);
+
+  state.update(0);
+  state.apply(sk);
+  sk.updateWorldTransform(spine.Physics.none);
+
+  ctx.clearRect(0, 0, 512, 512);
+  renderer.draw(sk);
+
+  const data = ctx.getImageData(0, 0, 512, 512).data;
+  let nonZero = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] > 0) nonZero++;
+  L('8. Rendered. pixels=' + nonZero);
+  L('DONE');
+} catch (e) {
+  L('ERROR: ' + e.message);
+  L(e.stack || '');
+}
+</script>
+</body>
+</html>
