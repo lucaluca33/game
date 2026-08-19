@@ -2,23 +2,14 @@ import Phaser from 'phaser'
 import { TILE_SIZE, MAP_DATA, MAP_WIDTH, MAP_HEIGHT, PLAYER_START } from '../data/maps'
 import { Player } from '../entities/Player'
 import { VirtualControls } from '../ui/VirtualControls'
-import { SpineCharacter, type SpineCharDef } from '../spine/SpineCharacter'
-
-const SPINE_DEF: SpineCharDef = {
-  skeletonPath: 'spine/char.json',
-  atlasPath: 'spine/char.atlas',
-  texturePath: 'spine/char.png',
-  scale: 0.6,
-}
+import { EquipmentPopup } from '../ui/EquipmentPopup'
 
 export class GameScene extends Phaser.Scene {
   player!: Player
   collisionLayer!: Phaser.Physics.Arcade.StaticGroup
-  private virtualControls!: VirtualControls
-  private spineChar: SpineCharacter | null = null
-  private spineCT: Phaser.Textures.CanvasTexture | null = null
-  private spineSprite!: Phaser.GameObjects.Image
-  private useSpine = false
+  virtualControls!: VirtualControls
+  public debugText!: Phaser.GameObjects.Text
+  private equipmentPopup!: EquipmentPopup
 
   constructor() {
     super({ key: 'GameScene' })
@@ -56,59 +47,28 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.world.setBounds(0, 0, MAP_WIDTH * TILE_SIZE, MAP_HEIGHT * TILE_SIZE)
 
-    this.spineSprite = this.add.image(this.player.x, this.player.y, '__DEFAULT')
-      .setDepth(11).setVisible(false)
+    // Debug text
+    this.debugText = this.add.text(8, 8, '', {
+      fontSize: '14px', color: '#fff', fontFamily: 'monospace',
+      backgroundColor: '#000a', padding: { x: 8, y: 4 },
+    }).setScrollFactor(0).setDepth(1000).setVisible(false)
 
-    this.loadSpineAsync()
+    // Equipment popup
+    this.equipmentPopup = new EquipmentPopup(this, this.player, () => {
+      // onClose callback - resume game input (handled by _equipmentPopupOpen flag)
+    })
   }
 
-  private async loadSpineAsync() {
-    try {
-      const sc = new SpineCharacter()
-      await sc.load(SPINE_DEF)
-      this.spineChar = sc
-
-      const c = sc.getCanvas()
-      const key = 'spine_rt'
-      if (this.textures.exists(key)) this.textures.remove(key)
-      this.spineCT = this.textures.createCanvas(key, c.width, c.height)
-      this.spineCT!.draw(0, 0, c)
-
-      this.spineSprite.setTexture(key)
-      this.spineSprite.setVisible(true)
-      this.player.setVisible(false)
-      this.useSpine = true
-    } catch (e: any) {
-      console.error('[Spine] load failed:', e)
-      this.useSpine = false
-    }
+  getEquipmentPopup(): EquipmentPopup {
+    return this.equipmentPopup
   }
 
   update(_time: number, delta: number) {
     if (this.player?.active) {
-      this.player.handleMovement(delta)
-
-      if (this.useSpine && this.spineChar?.ready && this.spineCT) {
-        try {
-          const moving = Math.abs(this.player.body!.velocity.x) > 1 || Math.abs(this.player.body!.velocity.y) > 1
-          this.spineChar.setAnimation(moving ? 'walk' : 'idle', true)
-          this.spineChar.setFlipX(
-            this.player.facing === 'left' ||
-            this.player.facing === 'upleft' ||
-            this.player.facing === 'downleft'
-          )
-          this.spineChar.update(delta / 1000)
-          this.spineChar.render()
-
-          this.spineCT.draw(0, 0, this.spineChar.getCanvas())
-          this.spineSprite.setPosition(this.player.x, this.player.y)
-        } catch (e: any) {
-          console.error('[Spine] update error:', e)
-          this.useSpine = false
-          this.spineSprite.setVisible(false)
-          this.player.setVisible(true)
-        }
+      if (!(this as any)._equipmentPopupOpen) {
+        this.player.handleMovement(delta)
       }
     }
+    this.equipmentPopup?.update()
   }
 }

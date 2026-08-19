@@ -79,8 +79,8 @@ export class BootScene extends Phaser.Scene {
     const imgW = source.width
     const imgH = source.height
 
-    const fw = Math.floor(imgW / SPRITE_COLS)
-    const fh = Math.floor(imgH / SPRITE_ROWS)
+    const fw = Math.round(imgW / SPRITE_COLS)
+    const fh = Math.round(imgH / SPRITE_ROWS)
 
     // Temp canvas for cropping
     const tmp = document.createElement('canvas')
@@ -91,43 +91,11 @@ export class BootScene extends Phaser.Scene {
     for (let r = 0; r < SPRITE_ROWS; r++) {
       for (let c = 0; c < SPRITE_COLS; c++) {
         ctx.clearRect(0, 0, fw, fh)
-        ctx.drawImage(source, c * fw, r * fh, fw, fh, 0, 0, fw, fh)
-
-        // Remove white/near-white background -> transparent
-        // Gradient fade: fully white = invisible, slightly off-white = semi-transparent
-        const imgData = ctx.getImageData(0, 0, fw, fh)
-        const px = imgData.data
-        for (let i = 0; i < px.length; i += 4) {
-          const pr = px[i], g = px[i + 1], b = px[i + 2]
-          const brightness = (pr + g + b) / 3
-          if (brightness > 245) {
-            px[i + 3] = 0
-          } else if (brightness > 215) {
-            const fade = 1 - (brightness - 215) / 30
-            px[i + 3] = Math.round(px[i + 3] * fade)
-          }
-        }
-
-        // Trim edge artifacts on left/right facing columns
-        if (c === 2) {
-          const trimW = Math.floor(fw * 0.1)
-          for (let y = 0; y < fh; y++) {
-            for (let x = 0; x < trimW; x++) {
-              const i = (y * fw + x) * 4
-              px[i + 3] = 0
-            }
-          }
-        } else if (c === 6) {
-          const trimStart = fw - Math.floor(fw * 0.1)
-          for (let y = 0; y < fh; y++) {
-            for (let x = trimStart; x < fw; x++) {
-              const i = (y * fw + x) * 4
-              px[i + 3] = 0
-            }
-          }
-        }
-
-        ctx.putImageData(imgData, 0, 0)
+        const sx = c * fw
+        const sy = r * fh
+        const sw = Math.min(fw, imgW - sx)
+        const sh = Math.min(fh, imgH - sy)
+        ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh)
 
         const tex = this.textures.createCanvas(`pf_${r * SPRITE_COLS + c}`, fw, fh)!
         tex.context.drawImage(tmp, 0, 0)

@@ -3,6 +3,7 @@
 import struct, zlib, os
 
 WIDTH, HEIGHT = 256, 256
+OFFX, OFFY = 0, 0
 
 def make_png(w, h, raw_rgba):
     def chunk(ctype, data):
@@ -21,7 +22,16 @@ def make_png(w, h, raw_rgba):
 
 buf = bytearray(WIDTH * HEIGHT * 4)
 
+# Fill entire canvas with white background first
+for i in range(0, len(buf), 4):
+    buf[i] = 255     # R
+    buf[i+1] = 255   # G
+    buf[i+2] = 255   # B
+    buf[i+3] = 255   # A
+
 def set_px(x, y, r, g, b, a=255):
+    x += OFFX
+    y += OFFY
     if 0 <= x < WIDTH and 0 <= y < HEIGHT:
         i = (y * WIDTH + x) * 4
         buf[i:i+4] = bytes([r, g, b, a])
@@ -38,6 +48,7 @@ def circle(cx, cy, rad, r, g, b, a=255):
                 set_px(cx+dx, cy+dy, r, g, b, a)
 
 # === HEAD (64x64 at 0,0) ===
+OFFX, OFFY = 0, 0
 circle(32, 28, 20, 80, 50, 30)     # hair
 circle(32, 34, 18, 230, 190, 150)  # face
 rect(22, 28, 5, 5, 40, 40, 60)     # left eye
@@ -48,6 +59,7 @@ rect(28, 40, 8, 3, 180, 100, 80)   # mouth
 rect(28, 50, 8, 10, 230, 190, 150) # neck
 
 # === BODY (64x80 at 64,0) ===
+OFFX, OFFY = 64, 0
 rect(8, 4, 48, 52, 50, 80, 160)    # tunic
 rect(0, 8, 12, 36, 230, 190, 150)  # left arm
 rect(52, 8, 12, 36, 230, 190, 150) # right arm
@@ -58,22 +70,26 @@ rect(28, 40, 8, 10, 180, 150, 50)  # buckle
 rect(28, 0, 8, 8, 230, 190, 150)   # neck
 
 # === LEGS (48x64 at 128,0) ===
+OFFX, OFFY = 128, 0
 rect(4, 0, 16, 44, 50, 70, 120)    # left leg
 rect(28, 0, 16, 44, 50, 70, 120)   # right leg
 rect(2, 40, 18, 24, 100, 70, 40)   # left boot
 rect(26, 40, 18, 24, 100, 70, 40)  # right boot
 
 # === SWORD (64x16 at 0,80) ===
+OFFX, OFFY = 0, 80
 rect(28, 0, 4, 12, 200, 200, 210)  # blade
 rect(20, 10, 16, 4, 160, 130, 40)  # guard
 rect(26, 14, 6, 8, 100, 60, 30)    # handle
 
 # === HELMET (64x64 at 192,0) ===
+OFFX, OFFY = 192, 0
 circle(32, 32, 28, 140, 140, 150)  # dome
 rect(4, 30, 56, 8, 120, 120, 130)  # brim
 rect(30, 8, 4, 30, 160, 140, 40)   # crest
 
 # === ARMOR BODY (64x80 at 192,64) ===
+OFFX, OFFY = 192, 64
 rect(8, 4, 48, 52, 140, 140, 150)  # plate
 rect(0, 8, 12, 36, 140, 140, 150)  # left shoulder
 rect(52, 8, 12, 36, 140, 140, 150) # right shoulder
@@ -81,12 +97,14 @@ rect(6, 42, 52, 8, 100, 80, 40)    # belt
 rect(28, 0, 8, 8, 230, 190, 150)   # neck
 
 # === HOOD (64x64 at 64,192) ===
+OFFX, OFFY = 64, 192
 circle(32, 28, 24, 60, 80, 50)     # hood
 circle(32, 34, 18, 230, 190, 150)  # face
 rect(22, 28, 5, 5, 40, 40, 60)     # eye
 rect(28, 40, 8, 3, 180, 100, 80)   # mouth
 
 # === ROBE BODY (64x80 at 128,192) ===
+OFFX, OFFY = 128, 192
 rect(4, 4, 56, 60, 80, 40, 140)    # robe
 rect(0, 8, 8, 40, 80, 40, 140)     # left sleeve
 rect(56, 8, 8, 40, 80, 40, 140)    # right sleeve
@@ -94,6 +112,7 @@ circle(32, 6, 4, 200, 180, 50)     # clasp
 rect(28, 0, 8, 8, 230, 190, 150)   # neck
 
 # === PLATE LEGS (48x64 at 0,192) ===
+OFFX, OFFY = 0, 192
 rect(4, 0, 16, 44, 140, 140, 150)  # left plate leg
 rect(28, 0, 16, 44, 140, 140, 150) # right plate leg
 rect(2, 40, 18, 24, 130, 130, 140) # left boot

@@ -2,8 +2,9 @@ import Phaser from 'phaser'
 import type { GameScene } from '../scenes/GameScene'
 import type { VirtualControls } from '../ui/VirtualControls'
 import { PLAYER_FRAME_MAP } from '../scenes/BootScene'
+import { EquipmentSystem, type EquipmentSlot } from '../spine/EquipmentSystem'
 
-export type Dir8 = 'down' | 'downleft' | 'left' | 'upleft' | 'up' | 'upright' | 'right' | 'downright'
+type Dir8 = 'down' | 'downleft' | 'left' | 'upleft' | 'up' | 'upright' | 'right' | 'downright'
 
 const DIR_LIST: Dir8[] = ['right', 'downright', 'down', 'downleft', 'left', 'upleft', 'up', 'upright']
 const STEP_TIME = 200
@@ -11,6 +12,7 @@ const STEP_TIME = 200
 export class Player extends Phaser.Physics.Arcade.Sprite {
   speed = 100
   facing: Dir8 = 'down'
+  private equipmentSystem!: EquipmentSystem
 
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys
   private wasd: Record<string, Phaser.Input.Keyboard.Key> = {}
@@ -31,6 +33,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.setCollideWorldBounds(true)
 
     this.setupKeys()
+
+    this.equipmentSystem = new EquipmentSystem()
+    this.applyEquipmentToPlayer()
+  }
+
+  getEquipmentSystem(): EquipmentSystem {
+    return this.equipmentSystem
   }
 
   setVirtualControls(vc: VirtualControls) {
@@ -47,6 +56,33 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         S: kb.addKey('S'), D: kb.addKey('D'),
       }
     } catch {}
+  }
+
+  public applyEquipmentToPlayer() {
+    const all = this.equipmentSystem.getAllEquipped()
+    // Blend equipment colors into tint
+    const colors: number[] = []
+    if (all.head?.color) colors.push(all.head.color)
+    if (all.body?.color) colors.push(all.body.color)
+    if (all.legs?.color) colors.push(all.legs.color)
+    if (all.weapon?.color) colors.push(all.weapon.color)
+
+    if (colors.length > 0) {
+      // Blend colors (simple average)
+      let r = 0, g = 0, b = 0
+      for (const c of colors) {
+        r += (c >> 16) & 0xff
+        g += (c >> 8) & 0xff
+        b += c & 0xff
+      }
+      r = Math.round(r / colors.length)
+      g = Math.round(g / colors.length)
+      b = Math.round(b / colors.length)
+      const tint = (r << 16) | (g << 8) | b
+      this.setTint(tint)
+    } else {
+      this.clearTint()
+    }
   }
 
   handleMovement(delta: number) {
@@ -80,14 +116,37 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
       const nx = vx / len, ny = vy / len
       this.setVelocity(nx * this.speed, ny * this.speed)
-      this.setTexture(PLAYER_FRAME_MAP[this.facing][this.walkFrameIdx])
+
+      // Draw current frame based on equipment
+      this.drawCurrentFrame()
 
     } else {
       this.setVelocity(0, 0)
       this.stepTimer = 0
       this.walkFrameIdx = 0
-      this.setTexture(PLAYER_FRAME_MAP[this.facing][0])
+      this.drawCurrentFrame()
     }
+  }
+
+  private drawCurrentFrame() {
+    const facingIdx = DIR_LIST.indexOf(this.facing)
+    const frames = PLAYER_FRAME_MAP[this.facing]
+    if (!frames) return
+
+    const isMoving = Math.abs(this.body!.velocity.x) > 1 || Math.abs(this.body!.velocity.y) > 1
+    const frameKey = isMoving ? frames[this.walkFrameIdx] : frames[0]
+
+    // Get equipment colors
+    const equipped = this.equipmentSystem.getAllEquipped()
+    const headColor = equipped.head?.color ?? 0xffd2b4
+    const bodyColor = equipped.body?.color ?? 0x4a7c3f
+    const legColor = equipped.legs?.color ?? 0x3d6b35
+
+    // Use the frame from spritesheet (pf_0 etc.)
+    // The spritesheet contains pre-drawn frames; we just switch between them
+    // Equipment colors would be applied via tint if we were drawing from graphics
+    // Here we just switch the texture, as the sprite sheet is pre-colored
+    this.setTexture(frameKey)
   }
 
   private updateFacing(vx: number, vy: number) {

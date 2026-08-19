@@ -63,8 +63,13 @@ export class SpineCharacter {
     // Fixed canvas size, center skeleton
     this.offCanvas.width = 256
     this.offCanvas.height = 256
+    // spine-canvas assumes a Y-up canvas. Our offCanvas is Y-down (HTML5
+    // canvas default), so pre-flip its coord system to Y-up. Resizing the
+    // canvas above reset the transform; apply this *before* any draw.
+    this.offCtx.scale(1, -1)
+    this.offCtx.translate(0, -256)
     this.skeleton.x = 128
-    this.skeleton.y = 200
+    this.skeleton.y = -60
     this.skeleton.updateWorldTransform(spine.Physics.none)
 
     this.ready = true
@@ -96,7 +101,12 @@ export class SpineCharacter {
 
   render() {
     if (!this.ready) return
-    this.offCtx.clearRect(0, 0, this.offCanvas.width, this.offCanvas.height)
+    const w = this.offCanvas.width
+    const h = this.offCanvas.height
+    this.offCtx.setTransform(1, 0, 0, 1, 0, 0)
+    this.offCtx.scale(1, -1)
+    this.offCtx.translate(0, -h)
+    this.offCtx.clearRect(0, 0, w, h)
     this.renderer.draw(this.skeleton)
   }
 
